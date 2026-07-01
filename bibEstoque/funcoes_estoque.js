@@ -1320,8 +1320,9 @@ function atualizaTabEstoque_solicitacoes(data){
 		t.clear();
 	
 		for(x of data.consultas){
+			var saldoDisponivel = parseInt(x[2]) - parseInt(x[3]);
 			
-			if(parseInt(x[2]) > 0){
+			if(saldoDisponivel > 0){
 				t.row.add([
 						x[7],
 						//x[5],
@@ -1475,10 +1476,32 @@ function get1Estoque_solicitacao(idItem,idLocal,patrimonio){
 			
 			
 			if(data.tipo === "Consumo"){
+				var saldoDisponivel = parseInt(data.consultas[2]) - parseInt(data.consultas[3]);
+				
+				if(saldoDisponivel <= 0){
+					jQuery("#msgErro").html("No momento este item não está disponível para solicitação.");
+					return;
+				}
+				
 				jQuery("#solicitacao_qt").prop("disabled", false); 
+				jQuery("#solicitacao_qt").attr("max", saldoDisponivel);
 				
 			}else if(data.tipo === "Permanente"){
+				var saldoDisponivel = 0;
+				
+				for(x of data.consultas){
+					if(parseInt(x[4]) === parseInt(patrimonio)){
+						saldoDisponivel = parseInt(x[2]) - parseInt(x[3]);
+					}
+				}
+				
+				if(saldoDisponivel <= 0){
+					jQuery("#msgErro").html("No momento este item não está disponível para solicitação.");
+					return;
+				}
+				
 				jQuery("#solicitacao_qt").val(1);
+				jQuery("#solicitacao_qt").attr("max", 1);
 				
 				jQuery("#formPatrimonio").show();
 				
@@ -1522,6 +1545,12 @@ function adicionaSolicitacao() {
 		return;
 	}
 	
+	var qtMax = jQuery("#solicitacao_qt").attr("max");
+	if(qtMax && parseInt(qt) > parseInt(qtMax)){
+		jQuery("#msgErro").html("Quantidade solicitada maior que o saldo disponível. Saldo disponível: " + qtMax + ".");
+		return;
+	}
+	
 	if(tipoItem === "Permanente" && !prof){
 		jQuery("#msgErro").html("Favor inserir um professor responsável.");
 		return;
@@ -1545,7 +1574,7 @@ function adicionaSolicitacao() {
 		success: function(data){
 			if(data.error){
 				jQuery("#msgResultado").html('');
-				jQuery("#msgErro").html("Erro ao adicionar o novo item, recarregue a página ou contacte o administrador! <br> Erro: " + data.msg + "<br>");
+				jQuery("#msgErro").html(data.msg);
 				
 				if(data.msg2 != ""){
 					jQuery("#msgAviso").html('<br><p>' + data.msg2 + '</p>');
@@ -2254,4 +2283,3 @@ function downloadBlob(content, filename, contentType) {
   pom.setAttribute('download', filename);
   pom.click();
 }
-

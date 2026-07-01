@@ -67,6 +67,7 @@ Auditoria de alterações. Valores de `tipo_movimentacao`:
 
 - Ao adicionar/alterar locais e itens, registrar movimentação correspondente.
 - Ao adicionar, mover ou remover estoque, registrar movimentação.
+- Ao criar solicitação, validar saldo disponível (`qt - qtEmprestada`) e não permitir solicitação quando o item não estiver disponível.
 - Ao atender solicitação, validar estado `solicitado`, quantidade pedida e saldo disponível.
 - Ao atender solicitação, incrementar `estoque.qtEmprestada`.
 - Ao devolver solicitação, validar estado `atendido`.

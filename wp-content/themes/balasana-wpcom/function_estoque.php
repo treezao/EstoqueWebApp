@@ -1580,7 +1580,6 @@ add_action('wp_ajax_addSolicitacao','addSolicitacao');
 function addSolicitacao($post){
 	global $cf_conn, $cf_data;
 	
-	
 	if(!validaPOST() || !validaNonce('nonce_addSolicitacao') || !validaUsuario() || !conecta()){
 		finaliza(); // termina o programa aqui;
 	}
@@ -1589,13 +1588,42 @@ function addSolicitacao($post){
 	$cf_data["msg2"] = "";
 	$cf_data["error"] = false;
 	
+	$tipo = isset($_POST["tipo"]) ? sanitize_text_field(wp_unslash($_POST["tipo"])) : "";
+	$idItem = isset($_POST["idItem"]) ? intval($_POST["idItem"]) : 0;
+	$idLocal = isset($_POST["idLocal"]) ? intval($_POST["idLocal"]) : 0;
+	$qt = isset($_POST["qt"]) ? intval($_POST["qt"]) : 0;
+	$patr = isset($_POST["patr"]) ? intval($_POST["patr"]) : 0;
+	$prof = isset($_POST["prof"]) ? sanitize_text_field(wp_unslash($_POST["prof"])) : "";
+	$userId = get_current_user_id();
+	$zero = 0;
 	
-	if($_POST["tipo"] === "Consumo"){
-		
+	if($idItem < 1 || $idLocal < 1){
+		$cf_data["msg"] = "Item ou local inválido. Atualize a página e tente novamente.";
+		$cf_data["error"] = true;
+		finaliza();
+	}
+	
+	if($qt < 1){
+		$cf_data["msg"] = "A quantidade pedida é menor ou igual a 0. Favor ajustar o quantitativo.";
+		$cf_data["error"] = true;
+		finaliza();
+	}
+	
+	if($tipo === "Consumo"){
 		// Buscando estoque
-		$sql = "SELECT * FROM estoque WHERE iditem=" . $_POST["idItem"] .
-											" AND idLocal=" . $_POST["idLocal"] . ";";
-		$result = $cf_conn->query($sql);
+		$sql = "SELECT * FROM estoque WHERE iditem=? AND idLocal=?;";
+		$stmt = $cf_conn->prepare($sql);
+		
+		if(!$stmt){
+			$cf_data["msg"] = "Problema com banco de dados...";
+			$cf_data["msg2"]= "SQL: " . $sql . " <br> Erro: " . $cf_conn->error;
+			$cf_data["error"] = true;
+			finaliza();
+		}
+		
+		$stmt->bind_param("ii", $idItem, $idLocal);
+		$stmt->execute();
+		$result = $stmt->get_result();
 		
 		if(!$result){
 			$cf_data["msg"] = "Problema com banco de dados...";
@@ -1614,43 +1642,67 @@ function addSolicitacao($post){
 		
 		// busca linha do estoque 
 		$row = $result->fetch_assoc();
-		$estoque_id = $row["id"];
+		$estoque_id = intval($row["id"]);
+		$saldoDisponivel = intval($row["qt"]) - intval($row["qtEmprestada"]);
 		
-		// verifique se quantidade pedida está adequada
-		if($_POST["qt"] < 1){
-			$cf_data["msg"] = "A quantidade pedida é menor ou igual a 0. Favor ajustar o quantitativo.";
+		if($saldoDisponivel <= 0){
+			$cf_data["msg"] = "No momento este item não está disponível para solicitação.";
+			$cf_data["error"] = true;
+			finaliza();
+		}
+		
+		if($qt > $saldoDisponivel){
+			$cf_data["msg"] = "Quantidade solicitada maior que o saldo disponível. Saldo disponível: " . $saldoDisponivel . ".";
 			$cf_data["error"] = true;
 			finaliza();
 		}
 		
 		// sql para inserir solicitação
-		$sql1 = "INSERT INTO solicitacao (idUsuario,idEstoque,qtPedida,status) " .
-				"VALUES (" . get_current_user_id() . "," .
-							$estoque_id . "," .
-							$_POST["qt"] . "," .
-							"'solicitado');";
+		$sql1 = "INSERT INTO solicitacao (idUsuario,idEstoque,qtPedida,qtAtendida,qtDevolvida,status,obs) " .
+				"VALUES (?,?,?,?,?,'solicitado','');";
+		$stmt1 = $cf_conn->prepare($sql1);
 		
-		$result1 = $cf_conn->query($sql1);
-		
-		if(!$result1){
+		if(!$stmt1){
 			$cf_data["msg"] = "Problema na adição da solicitação...";
 			$cf_data["msg2"]= "SQL: " . $sql1  . " <br> Erro: " . $cf_conn->error;
 			$cf_data["error"] = true;
-			
+			finaliza();
+		}
+		
+		$stmt1->bind_param("iiiii", $userId, $estoque_id, $qt, $zero, $zero);
+		$result1 = $stmt1->execute();
+		
+		if(!$result1){
+			$cf_data["msg"] = "Problema na adição da solicitação...";
+			$cf_data["msg2"]= "SQL: " . $sql1  . " <br> Erro: " . $stmt1->error;
+			$cf_data["error"] = true;
 			escreveDebug("NÃO FEZ 1 - " . $sql1 . PHP_EOL );
-			
 			finaliza();
 		}
 		
 		finaliza();
 		
-	}elseif($_POST["tipo"] === "Permanente"){
+	}elseif($tipo === "Permanente"){
+		if(!$prof){
+			$cf_data["msg"] = "Favor inserir um professor responsável.";
+			$cf_data["error"] = true;
+			finaliza();
+		}
+		
 		// Buscando estoque
-		$sql = "SELECT * FROM estoque WHERE patrimonio=" . $_POST["patr"] . 
-											" AND iditem = " . $_POST["idItem"] . 
-											" AND idLocal = " . $_POST["idLocal"] . 
-											";";
-		$result = $cf_conn->query($sql);
+		$sql = "SELECT * FROM estoque WHERE patrimonio=? AND iditem=? AND idLocal=?;";
+		$stmt = $cf_conn->prepare($sql);
+		
+		if(!$stmt){
+			$cf_data["msg"] = "Problema com banco de dados...";
+			$cf_data["msg2"]= "SQL: " . $sql . " <br> Erro: " . $cf_conn->error;
+			$cf_data["error"] = true;
+			finaliza();
+		}
+		
+		$stmt->bind_param("iii", $patr, $idItem, $idLocal);
+		$stmt->execute();
+		$result = $stmt->get_result();
 		
 		if(!$result){
 			$cf_data["msg"] = "Problema com banco de dados...";
@@ -1669,45 +1721,51 @@ function addSolicitacao($post){
 		
 		// busca linha do estoque 
 		$row = $result->fetch_assoc();
-		$estoque_id = $row["id"];
+		$estoque_id = intval($row["id"]);
+		$saldoDisponivel = intval($row["qt"]) - intval($row["qtEmprestada"]);
 		
-		// verifique se quantidade pedida está adequada
-		if($_POST["qt"] < 1){
-			$cf_data["msg"] = "A quantidade pedida é menor ou igual a 0. Favor ajustar o quantitativo.";
+		if($saldoDisponivel <= 0){
+			$cf_data["msg"] = "No momento este item não está disponível para solicitação.";
+			$cf_data["error"] = true;
+			finaliza();
+		}
+		
+		if($qt > $saldoDisponivel){
+			$cf_data["msg"] = "Quantidade solicitada maior que o saldo disponível. Saldo disponível: " . $saldoDisponivel . ".";
 			$cf_data["error"] = true;
 			finaliza();
 		}
 		
 		// sql para inserir solicitação
-		$sql1 = "INSERT INTO solicitacao (idUsuario,idEstoque,qtPedida,profResponsavel,status) " .
-				"VALUES (" . get_current_user_id() . "," .
-							$estoque_id . "," .
-							$_POST["qt"] . "," .
-							"'" . $_POST["prof"] . "'," . 
-							"'solicitado');";
+		$sql1 = "INSERT INTO solicitacao (idUsuario,idEstoque,qtPedida,qtAtendida,qtDevolvida,profResponsavel,status,obs) " .
+				"VALUES (?,?,?,?,?,?,'solicitado','');";
+		$stmt1 = $cf_conn->prepare($sql1);
 		
-		$result1 = $cf_conn->query($sql1);
-		
-		if(!$result1){
+		if(!$stmt1){
 			$cf_data["msg"] = "Problema na adição da solicitação...";
 			$cf_data["msg2"]= "SQL: " . $sql1  . " <br> Erro: " . $cf_conn->error;
 			$cf_data["error"] = true;
-			
+			finaliza();
+		}
+		
+		$stmt1->bind_param("iiiiis", $userId, $estoque_id, $qt, $zero, $zero, $prof);
+		$result1 = $stmt1->execute();
+		
+		if(!$result1){
+			$cf_data["msg"] = "Problema na adição da solicitação...";
+			$cf_data["msg2"]= "SQL: " . $sql1  . " <br> Erro: " . $stmt1->error;
+			$cf_data["error"] = true;
 			escreveDebug("NÃO FEZ 1 - " . $sql1 . PHP_EOL );
-			
 			finaliza();
 		}
 		
 		finaliza();
-		
-		
 	}
 	
 	// não deveria chegar aqui
 	$cf_data["msg"] = "Chegou onde não devia, função addSolicitacao...";
 	$cf_data["error"] = true;
 	finaliza();
-	
 }
 
 

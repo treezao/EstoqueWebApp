@@ -63,10 +63,10 @@ INSERT INTO wp_usermeta (user_id, meta_key, meta_value) VALUES
 (3, 'comment_shortcuts', 'false'),
 (3, 'admin_color', 'fresh'),
 (3, 'use_ssl', '0'),
-(3, 'show_admin_bar_front', 'true'),
+(3, 'show_admin_bar_front', 'false'),
 (3, 'locale', ''),
-(3, 'wp_capabilities', 'a:1:{s:6:"editor";b:1;}'),
-(3, 'wp_user_level', '7');
+(3, 'wp_capabilities', 'a:1:{s:10:"subscriber";b:1;}'),
+(3, 'wp_user_level', '0');
 
 UPDATE wp_options
 SET option_value = 'Balasana'

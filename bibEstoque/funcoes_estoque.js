@@ -1320,9 +1320,9 @@ function atualizaTabEstoque_solicitacoes(data){
 		t.clear();
 	
 		for(x of data.consultas){
-			var saldoDisponivel = parseInt(x[2]) - parseInt(x[3]);
+			var qtTotal = parseInt(x[2]);
 			
-			if(saldoDisponivel > 0){
+			if(qtTotal > 0){
 				t.row.add([
 						x[7],
 						//x[5],
@@ -1474,12 +1474,22 @@ function get1Estoque_solicitacao(idItem,idLocal,patrimonio){
 				return;
 			}
 			
+			jQuery("#formAlteraEstoque").show();
 			
 			if(data.tipo === "Consumo"){
-				var saldoDisponivel = parseInt(data.consultas[2]) - parseInt(data.consultas[3]);
+				var qtTotal = parseInt(data.consultas[2]);
+				var qtEmprestada = parseInt(data.consultas[3]);
+				var qtSolicitada = parseInt(data.consultas[5] || 0);
+				var saldoEstoque = qtTotal - qtEmprestada;
+				var saldoDisponivel = saldoEstoque - qtSolicitada;
+
+				if(saldoEstoque <= 0){
+					jQuery("#msgErro").html("Não há itens em estoque disponíveis no momento.");
+					return;
+				}
 				
-				if(saldoDisponivel <= 0){
-					jQuery("#msgErro").html("No momento este item não está disponível para solicitação.");
+				if(saldoDisponivel <= 0 && qtSolicitada > 0){
+					jQuery("#msgErro").html("Já existem solicitações de empréstimo para este item e não há itens disponíveis no momento.");
 					return;
 				}
 				
@@ -1487,33 +1497,41 @@ function get1Estoque_solicitacao(idItem,idLocal,patrimonio){
 				jQuery("#solicitacao_qt").attr("max", saldoDisponivel);
 				
 			}else if(data.tipo === "Permanente"){
+				var saldoEstoque = 0;
 				var saldoDisponivel = 0;
+				var qtSolicitada = 0;
 				
 				for(x of data.consultas){
 					if(parseInt(x[4]) === parseInt(patrimonio)){
-						saldoDisponivel = parseInt(x[2]) - parseInt(x[3]);
+						saldoEstoque = parseInt(x[2]) - parseInt(x[3]);
+						qtSolicitada = parseInt(x[5] || 0);
+						saldoDisponivel = saldoEstoque - qtSolicitada;
 					}
 				}
-				
-				if(saldoDisponivel <= 0){
-					jQuery("#msgErro").html("No momento este item não está disponível para solicitação.");
-					return;
-				}
-				
+
 				jQuery("#solicitacao_qt").val(1);
 				jQuery("#solicitacao_qt").attr("max", 1);
 				
 				jQuery("#formPatrimonio").show();
 				
 				jQuery("#formProfessor").show();
-				jQuery("#solicitacao_prof").prop("disabled", false);
+
+					if(saldoEstoque <= 0){
+					jQuery("#msgErro").html("Não há itens em estoque disponíveis no momento.");
+					return;
+				}
+
+					if(saldoDisponivel <= 0 && qtSolicitada > 0){
+					jQuery("#msgErro").html("Já existem solicitações de empréstimo para este item e não há itens disponíveis no momento.");
+					return;
+				}
+
+					jQuery("#solicitacao_prof").prop("disabled", false);
 				
 			}else{
 				jQuery("#msgTopoHistorico").html("Erro ao buscar estoque, tipo de item errado: " + data.tipo + "<br>");
 				return;
 			}
-			
-			jQuery("#formAlteraEstoque").show();
 			
 			jQuery("#btnSolicitar").prop("disabled", false); 
 			jQuery("#btnSolicitar_cancela").prop("disabled", false); 

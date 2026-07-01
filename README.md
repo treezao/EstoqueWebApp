@@ -39,7 +39,7 @@ Usuario teste:   user1
 Senha teste:     user1
 ```
 
-O usuario `user1` e criado apenas no ambiente Docker local, pelo script SQL em `docker/db/02-local-url.sql`, com email `user1@email.com` e papel `editor`.
+O usuario `user1` e criado apenas no ambiente Docker local, pelo script SQL em `docker/db/02-local-url.sql`, com email `user1@email.com` e papel `subscriber`.
 
 Para verificar o status dos containers:
 

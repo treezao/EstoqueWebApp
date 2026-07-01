@@ -737,9 +737,10 @@ function getEstoque(){
 
 	$cf_data["msg"] = "Recuperando consultas...";
 	
-	$sql = "SELECT e.*, i.itemNome,i.itemTipo,l.localNome, i.itemDescricao, i.link_manual,i.link_imagem from estoque e ".
+	$sql = "SELECT e.*, COALESCE(s.qtSolicitada, 0) as qtSolicitada, i.itemNome,i.itemTipo,l.localNome, i.itemDescricao, i.link_manual,i.link_imagem from estoque e ".
 			"INNER JOIN (SELECT id, nome as itemNome, tipo as itemTipo, descricao as itemDescricao, link_manual, link_imagem  from item) i ON e.iditem=i.id ".
-			"INNER JOIN (SELECT id, nome as localNome from localizacao ) l ON e.idLocal=l.id;";
+			"INNER JOIN (SELECT id, nome as localNome from localizacao ) l ON e.idLocal=l.id ".
+			"LEFT JOIN (SELECT idEstoque, SUM(qtPedida) as qtSolicitada FROM solicitacao WHERE status='solicitado' GROUP BY idEstoque) s ON s.idEstoque=e.id;";
 	$result = $cf_conn->query($sql);
 	
 	//print($sql);
@@ -769,7 +770,8 @@ function getEstoque(){
 										$row["itemDescricao"],
 										$row["link_manual"],
 										$row["link_imagem"],
-										$row["id"]
+										$row["id"],
+										$row["qtSolicitada"]
 										];
 		}
 		
@@ -829,8 +831,10 @@ function get1Estoque(){
 	
 	
 	// Buscando estoque
-	$sql = "SELECT * FROM estoque WHERE iditem=" . $_POST["idItem"] .
-										" AND idLocal=" . $_POST["idLocal"] . ";";
+	$sql = "SELECT e.*, COALESCE(s.qtSolicitada, 0) as qtSolicitada FROM estoque e " .
+			"LEFT JOIN (SELECT idEstoque, SUM(qtPedida) as qtSolicitada FROM solicitacao WHERE status='solicitado' GROUP BY idEstoque) s ON s.idEstoque=e.id " .
+			"WHERE e.iditem=" . $_POST["idItem"] .
+			" AND e.idLocal=" . $_POST["idLocal"] . ";";
 	$result = $cf_conn->query($sql);
 	
 	
@@ -852,7 +856,8 @@ function get1Estoque(){
 										$row["idLocal"], 
 										$row["qt"], 
 										$row["qtEmprestada"], 
-										$row["patrimonio"]
+										$row["patrimonio"],
+										$row["qtSolicitada"]
 									];
 			
 		}
@@ -870,7 +875,8 @@ function get1Estoque(){
 											$row["idLocal"], 
 											$row["qt"], 
 											$row["qtEmprestada"], 
-											$row["patrimonio"]
+											$row["patrimonio"],
+											$row["qtSolicitada"]
 										];
 			}
 		}
@@ -1611,7 +1617,9 @@ function addSolicitacao($post){
 	
 	if($tipo === "Consumo"){
 		// Buscando estoque
-		$sql = "SELECT * FROM estoque WHERE iditem=? AND idLocal=?;";
+		$sql = "SELECT e.*, COALESCE(s.qtSolicitada, 0) as qtSolicitada FROM estoque e " .
+				"LEFT JOIN (SELECT idEstoque, SUM(qtPedida) as qtSolicitada FROM solicitacao WHERE status='solicitado' GROUP BY idEstoque) s ON s.idEstoque=e.id " .
+				"WHERE e.iditem=? AND e.idLocal=?;";
 		$stmt = $cf_conn->prepare($sql);
 		
 		if(!$stmt){
@@ -1643,10 +1651,18 @@ function addSolicitacao($post){
 		// busca linha do estoque 
 		$row = $result->fetch_assoc();
 		$estoque_id = intval($row["id"]);
-		$saldoDisponivel = intval($row["qt"]) - intval($row["qtEmprestada"]);
+		$saldoEstoque = intval($row["qt"]) - intval($row["qtEmprestada"]);
+		$qtSolicitada = intval($row["qtSolicitada"]);
+		$saldoDisponivel = $saldoEstoque - $qtSolicitada;
+
+		if($saldoEstoque <= 0){
+			$cf_data["msg"] = "Não há itens em estoque disponíveis no momento.";
+			$cf_data["error"] = true;
+			finaliza();
+		}
 		
-		if($saldoDisponivel <= 0){
-			$cf_data["msg"] = "No momento este item não está disponível para solicitação.";
+		if($saldoDisponivel <= 0 && $qtSolicitada > 0){
+			$cf_data["msg"] = "Já existem solicitações de empréstimo para este item e não há itens disponíveis no momento.";
 			$cf_data["error"] = true;
 			finaliza();
 		}
@@ -1690,7 +1706,9 @@ function addSolicitacao($post){
 		}
 		
 		// Buscando estoque
-		$sql = "SELECT * FROM estoque WHERE patrimonio=? AND iditem=? AND idLocal=?;";
+		$sql = "SELECT e.*, COALESCE(s.qtSolicitada, 0) as qtSolicitada FROM estoque e " .
+				"LEFT JOIN (SELECT idEstoque, SUM(qtPedida) as qtSolicitada FROM solicitacao WHERE status='solicitado' GROUP BY idEstoque) s ON s.idEstoque=e.id " .
+				"WHERE e.patrimonio=? AND e.iditem=? AND e.idLocal=?;";
 		$stmt = $cf_conn->prepare($sql);
 		
 		if(!$stmt){
@@ -1722,10 +1740,18 @@ function addSolicitacao($post){
 		// busca linha do estoque 
 		$row = $result->fetch_assoc();
 		$estoque_id = intval($row["id"]);
-		$saldoDisponivel = intval($row["qt"]) - intval($row["qtEmprestada"]);
+		$saldoEstoque = intval($row["qt"]) - intval($row["qtEmprestada"]);
+		$qtSolicitada = intval($row["qtSolicitada"]);
+		$saldoDisponivel = $saldoEstoque - $qtSolicitada;
+
+		if($saldoEstoque <= 0){
+			$cf_data["msg"] = "Não há itens em estoque disponíveis no momento.";
+			$cf_data["error"] = true;
+			finaliza();
+		}
 		
-		if($saldoDisponivel <= 0){
-			$cf_data["msg"] = "No momento este item não está disponível para solicitação.";
+		if($saldoDisponivel <= 0 && $qtSolicitada > 0){
+			$cf_data["msg"] = "Já existem solicitações de empréstimo para este item e não há itens disponíveis no momento.";
 			$cf_data["error"] = true;
 			finaliza();
 		}

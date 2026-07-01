@@ -1963,11 +1963,13 @@ function getSolicitacaoTudo($post){
 	$cf_data["error"] = false;
 	
 	
-	$sql = "SELECT s.*, e.patrimonio, i.itemNome,i.itemTipo,l.localNome, u.meta_value from solicitacao s ".
+	$sql = "SELECT s.*, e.patrimonio, i.itemNome,i.itemTipo,l.localNome, " .
+		"COALESCE(NULLIF(u.meta_value, ''), NULLIF(wu.display_name, ''), wu.user_login) as solicitanteNome from solicitacao s ".
 		"INNER JOIN (SELECT * from estoque) e ON s.idEstoque = e.id " .
 		"INNER JOIN (SELECT id, nome as itemNome, tipo as itemTipo FROM item) i ON e.iditem=i.id " .
 		"INNER JOIN (SELECT id, nome as localNome FROM localizacao ) l ON e.idLocal=l.id ". 
-		"INNER JOIN (SELECT user_id, meta_key, meta_value from wp_usermeta WHERE meta_key='nome_completo') u ON s.idUsuario=u.user_id; ";
+		"INNER JOIN wp_users wu ON s.idUsuario=wu.ID " .
+		"LEFT JOIN wp_usermeta u ON s.idUsuario=u.user_id AND u.meta_key='nome_completo'; ";
 		
 	$result = $cf_conn->query($sql);
 	
@@ -2000,7 +2002,7 @@ function getSolicitacaoTudo($post){
 											$row["localNome"],
 											$row["patrimonio"],
 											$row["profResponsavel"],
-											$row["meta_value"]
+											$row["solicitanteNome"]
 										];
 		}
 		
@@ -2032,11 +2034,13 @@ function get1Solicitacao($post){
 	$cf_data["encontrado"] = false;
 	
 	
-	$sql = "SELECT s.*, e.patrimonio, i.itemNome,i.itemTipo,l.localNome, u.meta_value from solicitacao s ".
+	$sql = "SELECT s.*, e.patrimonio, i.itemNome,i.itemTipo,l.localNome, " .
+		"COALESCE(NULLIF(u.meta_value, ''), NULLIF(wu.display_name, ''), wu.user_login) as solicitanteNome from solicitacao s ".
 		"INNER JOIN (SELECT * from estoque) e ON s.idEstoque = e.id " .
 		"INNER JOIN (SELECT id, nome as itemNome, tipo as itemTipo from item) i ON e.iditem=i.id " . 
 		"INNER JOIN (SELECT id, nome as localNome from localizacao ) l ON e.idLocal=l.id " .
-		"INNER JOIN (SELECT user_id, meta_key, meta_value from wp_usermeta WHERE meta_key='nome_completo') u ON s.idUsuario=u.user_id " .
+		"INNER JOIN wp_users wu ON s.idUsuario=wu.ID " .
+		"LEFT JOIN wp_usermeta u ON s.idUsuario=u.user_id AND u.meta_key='nome_completo' " .
 		" WHERE s.id=". $_POST["idSolicitacao"] .";";
 	
 	$result = $cf_conn->query($sql);
@@ -2075,7 +2079,7 @@ function get1Solicitacao($post){
 								$row["localNome"],
 								$row["patrimonio"],
 								$row["profResponsavel"],
-								$row["meta_value"]
+								$row["solicitanteNome"]
 							];
 	
 	$cf_data["msg"] = "Solicitações encontradas: " . $result->num_rows;

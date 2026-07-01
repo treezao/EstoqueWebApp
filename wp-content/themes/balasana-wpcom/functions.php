@@ -218,7 +218,7 @@ add_action( 'enqueue_block_editor_assets', 'balasana_editor_styles' );
 
 
 // updater for WordPress.com themes
-if ( is_admin() )
+if ( is_admin() && file_exists( dirname( __FILE__ ) . '/inc/updater.php' ) )
 	include dirname( __FILE__ ) . '/inc/updater.php';
 
 

@@ -286,6 +286,4 @@ function pagina_gerencia_relatorios(){
 	
 	return file_get_contents($path);
 	
-}
-?>
-
+	}
